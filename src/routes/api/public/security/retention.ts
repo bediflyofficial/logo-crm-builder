@@ -9,7 +9,9 @@ export const Route = createFileRoute("/api/public/security/retention")({
         const denied = await authenticateCronRequest(request);
         if (denied) return denied;
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data, error } = await supabaseAdmin.rpc("run_approved_retention", { _actor_id: null });
+        const { data, error } = await supabaseAdmin.rpc("run_approved_retention", {
+          _actor_id: "00000000-0000-0000-0000-000000000000",
+        });
         if (error) {
           console.error("[retention worker]", error.message);
           return Response.json({ status: "failed" }, { status: 500 });
@@ -17,7 +19,10 @@ export const Route = createFileRoute("/api/public/security/retention")({
         const results = (data ?? []) as unknown as RetentionRunResult[];
         return Response.json({
           status: "completed",
-          workspaces: results.map((result) => ({ organizationId: result.organizationId, deletedCounts: result.deletedCounts })),
+          workspaces: results.map((result) => ({
+            organizationId: result.organizationId,
+            deletedCounts: result.deletedCounts,
+          })),
         });
       },
     },

@@ -42,3 +42,11 @@
 - [x] Phase 6 audit: review Meta/CAPI security, run automated and endpoint checks, tighten conversion-table grants, and document deployment readiness without deploying.
 - [ ] Resolve 12 high and 8 moderate dependency findings, obtain the pending deep-scan result, and rerun security scans before release.
 - [ ] Complete live two-workspace/two-Dataset acceptance, real Meta Test Event receipts, OAuth/lead sync verification, and scheduler-run confirmation; no credentials or receipts are currently available.
+
+## Security hardening (Phase A/B only)
+- [x] Apply additive Super Admin recovery-code and workspace-retention schema with MFA enrollment grace.
+- [x] Build authenticator enrollment, subsequent-session verification, recovery codes and recovery flow.
+- [x] Build retention monitoring, exact dry runs, legal holds, explicit approval and audited workspace deletion.
+- [x] Add the authenticated daily retention worker route and 03:17 UTC schedule; automatic approval remains disabled for every workspace.
+- [x] Add and run focused security tests plus the full existing suite; do not publish or enable production CAPI.
+- [ ] After the next authorized publish, verify the daily retention worker and complete a user-led authenticator enrollment/recovery acceptance check.

@@ -2,7 +2,9 @@ import { supabase } from "@/integrations/supabase/client";
 import type { SecurityAction } from "./crm-security-rules";
 
 function securityApiBase() {
-  return (import.meta.env["VITE_CRM_ADMIN_API_URL"] as string | undefined)?.replace(/\/+$/, "") ?? "";
+  return (
+    (import.meta.env["VITE_CRM_ADMIN_API_URL"] as string | undefined)?.replace(/\/+$/, "") ?? ""
+  );
 }
 
 export async function callSecurityApi<T>(action: SecurityAction, data: unknown = {}): Promise<T> {
@@ -15,6 +17,7 @@ export async function callSecurityApi<T>(action: SecurityAction, data: unknown =
     body: JSON.stringify(data),
   });
   const payload = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new Error(payload.error ?? "The security request could not be completed.");
+  if (!response.ok)
+    throw new Error(payload.error ?? "The security request could not be completed.");
   return payload;
 }

@@ -32,12 +32,18 @@ Verdict: NOT READY. Remaining blockers are listed below.
   - Webhook inbox payloads: 90 days.
   - Audit logs: append-only and never deleted.
   - Deletion must run as a scheduled server job that writes an audit_logs row with counts only, never personal data.
-- MFA for Super Admin: supported by the auth provider (TOTP), but NOT enforced. Enforcing it needs an enrolment screen plus a check that blocks platform-admin actions below the required assurance level. It was deliberately not enabled to avoid locking out the only admin. OPEN. Google OAuth is unaffected.
+- MFA for Super Admin: authenticator enrollment, AAL2 session enforcement after enrollment, one-time recovery codes and authenticator replacement are implemented. A no-factor grace path prevents lockout during initial enrollment; new security APIs always require AAL2. Google OAuth is unchanged. Live enrollment/recovery remains a user-led acceptance step to avoid changing the only administrator's authenticator during automated testing.
+
+## Phase A/B security hardening verification
+- Full automated suite: 189 tests across 18 files pass; typecheck and changed-file lint pass. Basic database security scan: no issues.
+- Live preview: the real Super Admin sees enrollment before workspace data; unverified security API calls return 403, anonymous calls 401, untrusted origins 403, and the retention worker without scheduler authentication 401.
+- Real dry run: zero candidates and zero deletions. Execution without explicit workspace approval was rejected. A two-workspace rollback fixture verified 13-month/25-month/90-day calculations, legal holds, active-record preservation, consent/audit protection, deletion audits and tenant isolation.
+- Automatic deletion is disabled for every workspace. The daily 03:17 UTC retention schedule is configured, but its route requires the next authorized publish before live scheduled execution can succeed.
 
 ## Still open
 - picomatch upstream fix
 - SQL fixture acceptance under a privileged role
-- MFA enforcement
-- retention job
+- user-led live MFA enrollment/recovery acceptance
+- post-publish retention worker execution check
 - live Meta acceptance (two test Datasets, QualifiedLead/Purchase receipts)
 - publish followed by restoring the "all" schedule body

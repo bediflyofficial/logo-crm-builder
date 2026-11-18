@@ -66,6 +66,9 @@ import { createXlsx, normalizeHeader, normalizeLeadPhone, parseCsv, parseLeadDat
 import type { Database } from "@/integrations/supabase/types";
 import bediflyLogo from "@/assets/bedifly-logo-trim.png.asset.json";
 import { MetaIntegration } from "@/components/meta-integration";
+import { SuperAdminMfaGate, SuperAdminSecurityPanel } from "@/components/super-admin-mfa";
+import { RetentionDashboard } from "@/components/retention-dashboard";
+import { resolveSuperAdminMfa, type MfaRequirement } from "@/lib/crm-security-rules";
 
 type Organization = Database["public"]["Tables"]["organizations"]["Row"];
 type Lead = Database["public"]["Tables"]["leads"]["Row"];
@@ -79,7 +82,7 @@ type Member = Database["public"]["Tables"]["organization_members"]["Row"] & {
 type Role = Database["public"]["Tables"]["user_roles"]["Row"];
 type ScoringRow = Database["public"]["Tables"]["lead_scoring_settings"]["Row"];
 type ScoringValues = Pick<ScoringRow, "valid_phone_points" | "valid_email_points" | "responded_call_points" | "expressed_interest_points" | "meeting_scheduled_points" | "converted_points" | "invalid_number_points" | "duplicate_points" | "junk_lead_points">;
-type PageKey = "overview" | "clients" | "leads" | "pipeline" | "team" | "follow-ups" | "reports" | "activity" | "settings" | "meta";
+type PageKey = "overview" | "clients" | "leads" | "pipeline" | "team" | "follow-ups" | "reports" | "activity" | "security" | "settings" | "meta";
 
 const STATUSES = [
   "New Lead", "Contacted", "Interested", "Qualified", "Meeting Scheduled", "Negotiation", "Converted",
@@ -158,6 +161,7 @@ function BediflyCRM() {
   const [activeOrganizationId, setActiveOrganizationId] = useState("");
   const [role, setRole] = useState<Role["role"] | "">("");
   const [hasWorkspaceAccess, setHasWorkspaceAccess] = useState<boolean | null>(null);
+  const [mfaRequirement, setMfaRequirement] = useState<MfaRequirement | "checking">("checking");
   const [members, setMembers] = useState<Member[]>([]);
   const [allLeads, setAllLeads] = useState<Lead[]>([]);
   const [notes, setNotes] = useState<LeadNote[]>([]);
@@ -236,11 +240,31 @@ function BediflyCRM() {
       const currentRole = platformRole?.role ?? userRoles[0]?.role ?? "";
       setRole(currentRole);
       if (!currentRole) {
+        setMfaRequirement("not_required");
         setHasWorkspaceAccess(false);
         setOrganizations([]); setAllLeads([]); setMembers([]); setFollowUps([]);
         setLoadError("This account has no Bedifly workspace access yet. Ask a Bedifly administrator to invite you.");
         return;
       }
+      if (platformRole) {
+        const [assuranceResult, factorResult] = await Promise.all([
+          supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+          supabase.auth.mfa.listFactors(),
+        ]);
+        if (assuranceResult.error) throw assuranceResult.error;
+        if (factorResult.error) throw factorResult.error;
+        const requirement = resolveSuperAdminMfa({
+          isPlatformAdmin: true,
+          currentLevel: assuranceResult.data.currentLevel === "aal2" ? "aal2" : "aal1",
+          verifiedFactorCount: factorResult.data.totp.filter((factor) => factor.status === "verified").length,
+        });
+        setMfaRequirement(requirement);
+        if (requirement !== "ready") {
+          setHasWorkspaceAccess(true);
+          setOrganizations([]); setAllLeads([]); setMembers([]); setFollowUps([]);
+          return;
+        }
+      } else setMfaRequirement("not_required");
       const orgQuery = supabase.from("organizations").select("*").is("deleted_at", null).order("name");
       const { data: orgRows, error: orgError } = platformRole
         ? await orgQuery
@@ -359,7 +383,7 @@ function BediflyCRM() {
     const { error } = await supabase.auth.signOut();
     if (error) { toast.error(error.message); return; }
     setUser(null); setRole(""); setOrganizations([]); setAllLeads([]); setMembers([]); setFollowUps([]);
-    setHasWorkspaceAccess(false);
+    setMfaRequirement("checking"); setHasWorkspaceAccess(false);
     setPage("overview");
   }
 
@@ -653,6 +677,7 @@ function BediflyCRM() {
         { key: "leads" as const, label: "All leads", icon: UsersRound }, { key: "team" as const, label: "Team", icon: Users },
         { key: "reports" as const, label: "Reports", icon: BarChart3 }, { key: "activity" as const, label: "Activity logs", icon: Activity },
         { key: "meta" as const, label: "Meta Integrations", icon: Target },
+        { key: "security" as const, label: "Security & retention", icon: ShieldCheck },
         { key: "settings" as const, label: "Settings", icon: Settings2 },
       ]
     : [
@@ -666,6 +691,8 @@ function BediflyCRM() {
 
   if (!authReady) return <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground"><LoaderCircle className="mr-2 size-4 animate-spin" /> Loading Bedifly CRM</div>;
   if (!user) return <AuthScreen mode={authMode} setMode={setAuthMode} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} busy={authBusy} error={authError} onSubmit={submitAuth} onProvider={signInWith} />;
+  if (role === "platform_admin" && mfaRequirement === "checking") return <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground"><LoaderCircle className="mr-2 size-4 animate-spin" /> Checking administrator security</div>;
+  if (role === "platform_admin" && (mfaRequirement === "enroll" || mfaRequirement === "challenge")) return <SuperAdminMfaGate mode={mfaRequirement} email={user.email} onComplete={() => { setMfaRequirement("checking"); void loadWorkspace(user); }} onSignOut={() => void signOut()} />;
   if (hasWorkspaceAccess === null && loadingData) return <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground"><LoaderCircle className="mr-2 size-4 animate-spin" /> Checking workspace access</div>;
   if (hasWorkspaceAccess === null || !hasWorkspaceAccess) return <WorkspaceAccessScreen email={user.email} verificationFailed={hasWorkspaceAccess === null} onRetry={() => void loadWorkspace(user)} onSignOut={signOut} />;
 
@@ -734,6 +761,7 @@ function BediflyCRM() {
           {page === "follow-ups" && <FollowUpsPage followUps={activeFollowUps} leads={allLeads} membersById={membersById} onComplete={completeFollowUp} onOpenLead={(id) => { const lead = allLeads.find((row) => row.id === id); if (lead) void openLead(lead); }} />}
           {page === "reports" && <ReportsPage leads={scopedLeads} members={members} onExport={(rows, name) => void exportLeads(rows, name)} onExportExcel={(rows, name) => void exportLeads(rows, name, "xlsx")} />}
           {page === "activity" && <ActivityPage leads={scopedLeads} stats={stats} organizations={organizations} />}
+          {page === "security" && isMaster && <div className="space-y-6"><PageIntro eyebrow="PLATFORM PROTECTION" title="Security & retention" description="Manage Super Admin authentication and approved workspace data-retention controls." /><SuperAdminSecurityPanel /><RetentionDashboard /></div>}
           {page === "settings" && <SettingsPage organization={activeOrganization} statuses={statusOptions} customStatus={customStatus} setCustomStatus={setCustomStatus} onAddStatus={addStatus} scoringValues={scoringValues} setScoringValues={setScoringValues} onSaveScoring={saveScoringSettings} isMaster={isMaster} canManageSettings={role !== "sales_exec"} saving={saving} />}
           {page === "meta" && role !== "sales_exec" && <MetaIntegration organizationId={isMaster ? activeOrganizationId || null : activeOrganization?.id ?? null} members={members} statuses={statusOptions} onOpenWorkspace={isMaster ? (id) => { setActiveOrganizationId(id); void refresh(id); } : undefined} />}
         </div>
@@ -1118,7 +1146,7 @@ function downloadCsv(rows: unknown[][], fileName: string) {
 function memberName(member: Member | undefined, fallback: string) { return member?.full_name || member?.email || fallback.slice(0, 8); }
 function initials(value: string) { return value.trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "B"; }
 function formatRole(role: string) { return role === "platform_admin" ? "Super Admin" : role === "client_admin" ? "Client Admin" : role === "sales_exec" ? "Sales Executive" : "Workspace member"; }
-function pageTitle(page: PageKey, isMaster: boolean) { const titles: Record<PageKey, string> = { overview: isMaster ? "Master overview" : "Workspace dashboard", clients: "Client management", leads: "Lead management", pipeline: "Sales pipeline", team: "Sales team", "follow-ups": "Follow-up management", reports: "Reports & exports", activity: "Platform activity", settings: "Workspace settings", meta: "Meta Ads integrations" }; return titles[page]; }
+function pageTitle(page: PageKey, isMaster: boolean) { const titles: Record<PageKey, string> = { overview: isMaster ? "Master overview" : "Workspace dashboard", clients: "Client management", leads: "Lead management", pipeline: "Sales pipeline", team: "Sales team", "follow-ups": "Follow-up management", reports: "Reports & exports", activity: "Platform activity", security: "Security & retention", settings: "Workspace settings", meta: "Meta Ads integrations" }; return titles[page]; }
 function greeting() { const hour = new Date().getHours(); return hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"; }
 function formatDate(value: string) { return new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); }
 function formatDateTime(value: string) { return new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
