@@ -36,7 +36,12 @@ async function hasPlatformRole(userId: string): Promise<boolean> {
   return Boolean(data?.length);
 }
 
-async function audit(caller: Caller, action: string, organizationId: string | null, details: Json) {
+async function audit(
+  caller: Caller,
+  action: string,
+  organizationId: string | null,
+  details: NonNullable<Json>,
+) {
   const { error } = await supabaseAdmin.from("audit_logs").insert({
     organization_id: organizationId,
     user_id: caller.userId,
