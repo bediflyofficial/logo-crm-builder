@@ -14,6 +14,672 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_alerts: {
+        Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
+          alert_key: string
+          created_at: string
+          id: string
+          kind: string
+          message: string
+          organization_id: string | null
+          severity: string
+        }
+        ComputedFields: never
+        Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          alert_key: string
+          created_at?: string
+          id?: string
+          kind: string
+          message: string
+          organization_id?: string | null
+          severity?: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          alert_key?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          message?: string
+          organization_id?: string | null
+          severity?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_alerts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_credit_buckets: {
+        Row: {
+          created_at: string
+          expires_at: string | null
+          granted: number
+          id: string
+          kind: string
+          note: string | null
+          organization_id: string
+          remaining: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at?: string | null
+          granted: number
+          id?: string
+          kind: string
+          note?: string | null
+          organization_id: string
+          remaining: number
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string | null
+          granted?: number
+          id?: string
+          kind?: string
+          note?: string | null
+          organization_id?: string
+          remaining?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_credit_buckets_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_credit_transactions: {
+        Row: {
+          actor_id: string | null
+          amount: number
+          balance_after: number
+          bucket_id: string | null
+          created_at: string
+          credit_kind: string | null
+          generation_id: string | null
+          id: string
+          organization_id: string
+          reason: string | null
+          transaction_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          amount: number
+          balance_after: number
+          bucket_id?: string | null
+          created_at?: string
+          credit_kind?: string | null
+          generation_id?: string | null
+          id?: string
+          organization_id: string
+          reason?: string | null
+          transaction_type: string
+        }
+        Update: {
+          actor_id?: string | null
+          amount?: number
+          balance_after?: number
+          bucket_id?: string | null
+          created_at?: string
+          credit_kind?: string | null
+          generation_id?: string | null
+          id?: string
+          organization_id?: string
+          reason?: string | null
+          transaction_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_credit_transactions_bucket_id_fkey"
+            columns: ["bucket_id"]
+            isOneToOne: false
+            referencedRelation: "ai_credit_buckets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_credit_transactions_generation_id_fkey"
+            columns: ["generation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_generations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_credit_transactions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_generations: {
+        Row: {
+          allocations: NonNullable<Json>
+          completed_at: string | null
+          created_at: string
+          credits_charged: number
+          credits_refunded: number
+          credits_reserved: number
+          endpoint_path: string
+          error_code: string | null
+          error_message: string | null
+          generation_type: string
+          id: string
+          idempotency_key: string
+          last_polled_at: string | null
+          media_saved: boolean
+          model_id: string | null
+          model_name: string
+          organization_id: string
+          params: NonNullable<Json>
+          prompt: string
+          provider_billed: boolean | null
+          provider_cost_actual_usd: number | null
+          provider_cost_estimate_usd: number | null
+          provider_request_id: string | null
+          status: string
+          submitted_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allocations?: NonNullable<Json>
+          completed_at?: string | null
+          created_at?: string
+          credits_charged?: number
+          credits_refunded?: number
+          credits_reserved: number
+          endpoint_path: string
+          error_code?: string | null
+          error_message?: string | null
+          generation_type: string
+          id?: string
+          idempotency_key: string
+          last_polled_at?: string | null
+          media_saved?: boolean
+          model_id?: string | null
+          model_name: string
+          organization_id: string
+          params?: NonNullable<Json>
+          prompt: string
+          provider_billed?: boolean | null
+          provider_cost_actual_usd?: number | null
+          provider_cost_estimate_usd?: number | null
+          provider_request_id?: string | null
+          status?: string
+          submitted_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          allocations?: NonNullable<Json>
+          completed_at?: string | null
+          created_at?: string
+          credits_charged?: number
+          credits_refunded?: number
+          credits_reserved?: number
+          endpoint_path?: string
+          error_code?: string | null
+          error_message?: string | null
+          generation_type?: string
+          id?: string
+          idempotency_key?: string
+          last_polled_at?: string | null
+          media_saved?: boolean
+          model_id?: string | null
+          model_name?: string
+          organization_id?: string
+          params?: NonNullable<Json>
+          prompt?: string
+          provider_billed?: boolean | null
+          provider_cost_actual_usd?: number | null
+          provider_cost_estimate_usd?: number | null
+          provider_request_id?: string | null
+          status?: string
+          submitted_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_generations_model_id_fkey"
+            columns: ["model_id"]
+            isOneToOne: false
+            referencedRelation: "ai_models"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_generations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_global_settings: {
+        Row: {
+          credits_per_usd: number | null
+          daily_budget_usd: number | null
+          emergency_stop: boolean
+          id: boolean
+          integration_enabled: boolean
+          last_verification_error: string | null
+          last_verification_status: string | null
+          last_verified_at: string | null
+          maintenance_message: string
+          max_concurrent_jobs: number
+          max_image_generations_daily: number | null
+          max_requests_per_user_hour: number
+          max_requests_per_workspace_hour: number
+          max_video_generations_daily: number | null
+          monthly_budget_usd: number | null
+          refund_failed_generations: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          credits_per_usd?: number | null
+          daily_budget_usd?: number | null
+          emergency_stop?: boolean
+          id?: boolean
+          integration_enabled?: boolean
+          last_verification_error?: string | null
+          last_verification_status?: string | null
+          last_verified_at?: string | null
+          maintenance_message?: string
+          max_concurrent_jobs?: number
+          max_image_generations_daily?: number | null
+          max_requests_per_user_hour?: number
+          max_requests_per_workspace_hour?: number
+          max_video_generations_daily?: number | null
+          monthly_budget_usd?: number | null
+          refund_failed_generations?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          credits_per_usd?: number | null
+          daily_budget_usd?: number | null
+          emergency_stop?: boolean
+          id?: boolean
+          integration_enabled?: boolean
+          last_verification_error?: string | null
+          last_verification_status?: string | null
+          last_verified_at?: string | null
+          maintenance_message?: string
+          max_concurrent_jobs?: number
+          max_image_generations_daily?: number | null
+          max_requests_per_user_hour?: number
+          max_requests_per_workspace_hour?: number
+          max_video_generations_daily?: number | null
+          monthly_budget_usd?: number | null
+          refund_failed_generations?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      ai_media: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          file_name: string
+          generation_id: string | null
+          id: string
+          media_type: string
+          mime_type: string
+          organization_id: string
+          saved_to_library: boolean
+          size_bytes: number
+          storage_path: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          file_name: string
+          generation_id?: string | null
+          id?: string
+          media_type: string
+          mime_type: string
+          organization_id: string
+          saved_to_library?: boolean
+          size_bytes?: number
+          storage_path: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          file_name?: string
+          generation_id?: string | null
+          id?: string
+          media_type?: string
+          mime_type?: string
+          organization_id?: string
+          saved_to_library?: boolean
+          size_bytes?: number
+          storage_path?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_media_generation_id_fkey"
+            columns: ["generation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_generations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_media_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_models: {
+        Row: {
+          audio_multiplier: number
+          base_credits: number | null
+          charge_per_output: boolean
+          created_at: string
+          description: string
+          docs_url: string | null
+          duration_multipliers: NonNullable<Json>
+          enabled: boolean
+          endpoint_path: string
+          generation_mode: string
+          generation_type: string
+          id: string
+          markup_percent: number
+          min_credits: number
+          name: string
+          params_schema: NonNullable<Json>
+          pricing_method: string
+          pricing_verified: boolean
+          provider: string
+          provider_cost_estimate_usd: number | null
+          reference_adjustment: number
+          resolution_multipliers: NonNullable<Json>
+          updated_at: string
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          audio_multiplier?: number
+          base_credits?: number | null
+          charge_per_output?: boolean
+          created_at?: string
+          description?: string
+          docs_url?: string | null
+          duration_multipliers?: NonNullable<Json>
+          enabled?: boolean
+          endpoint_path: string
+          generation_mode: string
+          generation_type: string
+          id?: string
+          markup_percent?: number
+          min_credits?: number
+          name: string
+          params_schema?: NonNullable<Json>
+          pricing_method?: string
+          pricing_verified?: boolean
+          provider?: string
+          provider_cost_estimate_usd?: number | null
+          reference_adjustment?: number
+          resolution_multipliers?: NonNullable<Json>
+          updated_at?: string
+          verification_status?: string
+        }
+        Update: {
+          audio_multiplier?: number
+          base_credits?: number | null
+          charge_per_output?: boolean
+          created_at?: string
+          description?: string
+          docs_url?: string | null
+          duration_multipliers?: NonNullable<Json>
+          enabled?: boolean
+          endpoint_path?: string
+          generation_mode?: string
+          generation_type?: string
+          id?: string
+          markup_percent?: number
+          min_credits?: number
+          name?: string
+          params_schema?: NonNullable<Json>
+          pricing_method?: string
+          pricing_verified?: boolean
+          provider?: string
+          provider_cost_estimate_usd?: number | null
+          reference_adjustment?: number
+          resolution_multipliers?: NonNullable<Json>
+          updated_at?: string
+          verification_status?: string
+        }
+        Relationships: []
+      }
+      ai_payments: {
+        Row: {
+          amount: number
+          created_at: string
+          currency: string
+          id: string
+          note: string | null
+          organization_id: string
+          paid_at: string
+          payment_kind: string
+          plan_id: string | null
+          recorded_by: string
+          reference: string
+          used_for_renewal_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          currency: string
+          id?: string
+          note?: string | null
+          organization_id: string
+          paid_at: string
+          payment_kind: string
+          plan_id?: string | null
+          recorded_by: string
+          reference: string
+          used_for_renewal_at?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          note?: string | null
+          organization_id?: string
+          paid_at?: string
+          payment_kind?: string
+          plan_id?: string | null
+          recorded_by?: string
+          reference?: string
+          used_for_renewal_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_payments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_payments_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "ai_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_plans: {
+        Row: {
+          allow_image: boolean
+          allow_video: boolean
+          allowed_model_ids: string[]
+          allowed_resolutions: string[]
+          billing_cycle: string
+          created_at: string
+          currency: string
+          daily_credit_limit: number | null
+          description: string
+          id: string
+          max_video_duration: number | null
+          monthly_credit_limit: number | null
+          monthly_credits: number
+          name: string
+          overage_allowed: boolean
+          price_amount: number
+          rollover_cap: number | null
+          rollover_policy: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          allow_image?: boolean
+          allow_video?: boolean
+          allowed_model_ids?: string[]
+          allowed_resolutions?: string[]
+          billing_cycle?: string
+          created_at?: string
+          currency?: string
+          daily_credit_limit?: number | null
+          description?: string
+          id?: string
+          max_video_duration?: number | null
+          monthly_credit_limit?: number | null
+          monthly_credits?: number
+          name: string
+          overage_allowed?: boolean
+          price_amount?: number
+          rollover_cap?: number | null
+          rollover_policy?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          allow_image?: boolean
+          allow_video?: boolean
+          allowed_model_ids?: string[]
+          allowed_resolutions?: string[]
+          billing_cycle?: string
+          created_at?: string
+          currency?: string
+          daily_credit_limit?: number | null
+          description?: string
+          id?: string
+          max_video_duration?: number | null
+          monthly_credit_limit?: number | null
+          monthly_credits?: number
+          name?: string
+          overage_allowed?: boolean
+          price_amount?: number
+          rollover_cap?: number | null
+          rollover_policy?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ai_workspace_access: {
+        Row: {
+          access_status: string
+          consumption_priority: string[]
+          credit_expiry_days: number | null
+          daily_credit_limit: number | null
+          members_can_generate: boolean
+          monthly_credit_limit: number | null
+          organization_id: string
+          plan_id: string | null
+          rollover_policy: string | null
+          subscription_end: string | null
+          subscription_start: string | null
+          subscription_status: string
+          updated_at: string
+          updated_by: string | null
+          wallet_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_status?: string
+          consumption_priority?: string[]
+          credit_expiry_days?: number | null
+          daily_credit_limit?: number | null
+          members_can_generate?: boolean
+          monthly_credit_limit?: number | null
+          organization_id: string
+          plan_id?: string | null
+          rollover_policy?: string | null
+          subscription_end?: string | null
+          subscription_start?: string | null
+          subscription_status?: string
+          updated_at?: string
+          updated_by?: string | null
+          wallet_status?: string
+        }
+        Update: {
+          access_status?: string
+          consumption_priority?: string[]
+          credit_expiry_days?: number | null
+          daily_credit_limit?: number | null
+          members_can_generate?: boolean
+          monthly_credit_limit?: number | null
+          organization_id?: string
+          plan_id?: string | null
+          rollover_policy?: string | null
+          subscription_end?: string | null
+          subscription_start?: string | null
+          subscription_status?: string
+          updated_at?: string
+          updated_by?: string | null
+          wallet_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_workspace_access_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_workspace_access_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "ai_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_logs: {
         Row: {
           action: string
@@ -1439,6 +2105,84 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ai_adjust_credits: {
+        Args: {
+          _actor_id: string
+          _amount: number
+          _expires_at: string
+          _kind: string
+          _organization_id: string
+          _reason: string
+        }
+        Returns: number
+      }
+      ai_balance: { Args: { _organization_id: string }; Returns: number }
+      ai_renew_subscription: {
+        Args: {
+          _actor_id: string
+          _organization_id: string
+          _payment_id: string
+          _reason: string
+        }
+        Returns: number
+      }
+      ai_reserve_generation: {
+        Args: {
+          _cost_estimate: number
+          _credits: number
+          _idempotency_key: string
+          _model_id: string
+          _organization_id: string
+          _params: Json
+          _prompt: string
+          _user_id: string
+        }
+        Returns: string
+      }
+      ai_settle_generation: {
+        Args: {
+          _error_code: string
+          _error_message: string
+          _generation_id: string
+          _provider_billed: boolean
+          _status: string
+        }
+        Returns: {
+          allocations: NonNullable<Json>
+          completed_at: string | null
+          created_at: string
+          credits_charged: number
+          credits_refunded: number
+          credits_reserved: number
+          endpoint_path: string
+          error_code: string | null
+          error_message: string | null
+          generation_type: string
+          id: string
+          idempotency_key: string
+          last_polled_at: string | null
+          media_saved: boolean
+          model_id: string | null
+          model_name: string
+          organization_id: string
+          params: NonNullable<Json>
+          prompt: string
+          provider_billed: boolean | null
+          provider_cost_actual_usd: number | null
+          provider_cost_estimate_usd: number | null
+          provider_request_id: string | null
+          status: string
+          submitted_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "ai_generations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       can_view_lead: {
         Args: { _assigned_to: string; _organization_id: string }
         Returns: boolean

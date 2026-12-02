@@ -197,6 +197,13 @@
       "when": 1795005841770,
       "tag": "0027_super_admin_mfa_and_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796219172045,
+      "tag": "0028_ai_studio_credits_and_plans",
+      "breakpoints": true
     }
   ]
 }
