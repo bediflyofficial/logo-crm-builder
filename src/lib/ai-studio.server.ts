@@ -88,7 +88,7 @@ async function audit(caller: Caller, action: string, organizationId: string | nu
     action,
     entity_type: "ai_management",
     entity_id: organizationId,
-    details: details as Json,
+    details: details as NonNullable<Json>,
   });
   if (error) fail("The audit entry could not be saved, so the change was not confirmed.", 500);
 }
@@ -203,8 +203,8 @@ async function studioState(caller: Caller, body: unknown) {
         generationType: m.generation_type,
         generationMode: m.generation_mode,
         paramsSchema: (m.params_schema as unknown as ParamField[]).filter((field) => {
-          if (field.key === "duration" && plan.max_video_duration) field.options = field.options?.filter((o) => Number(o) <= plan.max_video_duration!);
-          if (field.key === "resolution" && plan.allowed_resolutions.length) field.options = field.options?.filter((o) => plan.allowed_resolutions.includes(String(o)));
+          if (field.key === "duration" && plan.max_video_duration) field.options = (field.options ?? []).filter((o) => Number(o) <= plan.max_video_duration!);
+          if (field.key === "resolution" && plan.allowed_resolutions.length) field.options = (field.options ?? []).filter((o) => plan.allowed_resolutions.includes(String(o)));
           return true;
         }),
         priced: m.pricing_method === "cost_based" || Boolean(m.base_credits),
@@ -793,7 +793,7 @@ async function adminSaveModel(caller: Caller, body: unknown) {
   if (input.pricingMethod === "fixed" && input.enabled && !input.baseCredits) fail("Set a credit price before enabling this model.");
   const row = {
     name: input.name, description: input.description, endpoint_path: input.endpointPath, generation_type: input.generationType,
-    generation_mode: input.generationMode, params_schema: input.paramsSchema as unknown as Json, docs_url: input.docsUrl,
+    generation_mode: input.generationMode, params_schema: input.paramsSchema as unknown as NonNullable<Json>, docs_url: input.docsUrl,
     verification_status: input.verificationStatus, pricing_method: input.pricingMethod, base_credits: input.baseCredits,
     min_credits: input.minCredits, duration_multipliers: input.durationMultipliers, resolution_multipliers: input.resolutionMultipliers,
     audio_multiplier: input.audioMultiplier, reference_adjustment: input.referenceAdjustment, charge_per_output: input.chargePerOutput,

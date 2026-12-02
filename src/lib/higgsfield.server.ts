@@ -163,7 +163,7 @@ export async function uploadReference(contentType: string, bytes: Uint8Array): P
   const put = await fetch(body.upload_url, {
     method: "PUT",
     headers: body.upload_headers ?? { "Content-Type": contentType },
-    body: bytes,
+    body: bytes as unknown as BodyInit,
     signal: AbortSignal.timeout(60_000),
   }).catch(() => null);
   if (!put || !put.ok) throw new ProviderError("The reference image could not be uploaded.", "other");

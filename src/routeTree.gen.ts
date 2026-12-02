@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ApiPublicAdminActionRouteImport } from './routes/api/public/admin/$action'
+import { Route as ApiPublicAiActionRouteImport } from './routes/api/public/ai/$action'
+import { Route as ApiPublicAiWebhookRouteImport } from './routes/api/public/ai/webhook'
 import { Route as ApiPublicMetaCallbackRouteImport } from './routes/api/public/meta/callback'
 import { Route as ApiPublicMetaProcessRouteImport } from './routes/api/public/meta/process'
 import { Route as ApiPublicMetaWebhookRouteImport } from './routes/api/public/meta/webhook'
@@ -32,6 +34,16 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const ApiPublicAdminActionRoute = ApiPublicAdminActionRouteImport.update({
   id: '/api/public/admin/$action',
   path: '/api/public/admin/$action',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAiActionRoute = ApiPublicAiActionRouteImport.update({
+  id: '/api/public/ai/$action',
+  path: '/api/public/ai/$action',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAiWebhookRoute = ApiPublicAiWebhookRouteImport.update({
+  id: '/api/public/ai/webhook',
+  path: '/api/public/ai/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicMetaCallbackRoute = ApiPublicMetaCallbackRouteImport.update({
@@ -71,6 +83,8 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/public/admin/$action': typeof ApiPublicAdminActionRoute
+  '/api/public/ai/$action': typeof ApiPublicAiActionRoute
+  '/api/public/ai/webhook': typeof ApiPublicAiWebhookRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
   '/api/public/meta/process': typeof ApiPublicMetaProcessRoute
   '/api/public/meta/webhook': typeof ApiPublicMetaWebhookRoute
@@ -82,6 +96,8 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/public/admin/$action': typeof ApiPublicAdminActionRoute
+  '/api/public/ai/$action': typeof ApiPublicAiActionRoute
+  '/api/public/ai/webhook': typeof ApiPublicAiWebhookRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
   '/api/public/meta/process': typeof ApiPublicMetaProcessRoute
   '/api/public/meta/webhook': typeof ApiPublicMetaWebhookRoute
@@ -94,6 +110,8 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/public/admin/$action': typeof ApiPublicAdminActionRoute
+  '/api/public/ai/$action': typeof ApiPublicAiActionRoute
+  '/api/public/ai/webhook': typeof ApiPublicAiWebhookRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
   '/api/public/meta/process': typeof ApiPublicMetaProcessRoute
   '/api/public/meta/webhook': typeof ApiPublicMetaWebhookRoute
@@ -107,6 +125,8 @@ export interface FileRouteTypes {
     | '/'
     | '/reset-password'
     | '/api/public/admin/$action'
+    | '/api/public/ai/$action'
+    | '/api/public/ai/webhook'
     | '/api/public/meta/callback'
     | '/api/public/meta/process'
     | '/api/public/meta/webhook'
@@ -118,6 +138,8 @@ export interface FileRouteTypes {
     | '/'
     | '/reset-password'
     | '/api/public/admin/$action'
+    | '/api/public/ai/$action'
+    | '/api/public/ai/webhook'
     | '/api/public/meta/callback'
     | '/api/public/meta/process'
     | '/api/public/meta/webhook'
@@ -129,6 +151,8 @@ export interface FileRouteTypes {
     | '/'
     | '/reset-password'
     | '/api/public/admin/$action'
+    | '/api/public/ai/$action'
+    | '/api/public/ai/webhook'
     | '/api/public/meta/callback'
     | '/api/public/meta/process'
     | '/api/public/meta/webhook'
@@ -141,6 +165,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiPublicAdminActionRoute: typeof ApiPublicAdminActionRoute
+  ApiPublicAiActionRoute: typeof ApiPublicAiActionRoute
+  ApiPublicAiWebhookRoute: typeof ApiPublicAiWebhookRoute
   ApiPublicMetaCallbackRoute: typeof ApiPublicMetaCallbackRoute
   ApiPublicMetaProcessRoute: typeof ApiPublicMetaProcessRoute
   ApiPublicMetaWebhookRoute: typeof ApiPublicMetaWebhookRoute
@@ -170,6 +196,20 @@ declare module '@tanstack/react-router' {
       path: '/api/public/admin/$action'
       fullPath: '/api/public/admin/$action'
       preLoaderRoute: typeof ApiPublicAdminActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/ai/$action': {
+      id: '/api/public/ai/$action'
+      path: '/api/public/ai/$action'
+      fullPath: '/api/public/ai/$action'
+      preLoaderRoute: typeof ApiPublicAiActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/ai/webhook': {
+      id: '/api/public/ai/webhook'
+      path: '/api/public/ai/webhook'
+      fullPath: '/api/public/ai/webhook'
+      preLoaderRoute: typeof ApiPublicAiWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/meta/callback': {
@@ -221,6 +261,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiPublicAdminActionRoute: ApiPublicAdminActionRoute,
+  ApiPublicAiActionRoute: ApiPublicAiActionRoute,
+  ApiPublicAiWebhookRoute: ApiPublicAiWebhookRoute,
   ApiPublicMetaCallbackRoute: ApiPublicMetaCallbackRoute,
   ApiPublicMetaProcessRoute: ApiPublicMetaProcessRoute,
   ApiPublicMetaWebhookRoute: ApiPublicMetaWebhookRoute,

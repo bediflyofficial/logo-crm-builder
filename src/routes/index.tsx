@@ -68,6 +68,8 @@ import bediflyLogo from "@/assets/bedifly-logo-trim.png.asset.json";
 import { MetaIntegration } from "@/components/meta-integration";
 import { SuperAdminMfaGate, SuperAdminSecurityPanel } from "@/components/super-admin-mfa";
 import { RetentionDashboard } from "@/components/retention-dashboard";
+import { AiStudio } from "@/components/ai-studio";
+import { AiManagement } from "@/components/ai-management";
 import { resolveSuperAdminMfa, type MfaRequirement } from "@/lib/crm-security-rules";
 
 type Organization = Database["public"]["Tables"]["organizations"]["Row"];
@@ -82,7 +84,7 @@ type Member = Database["public"]["Tables"]["organization_members"]["Row"] & {
 type Role = Database["public"]["Tables"]["user_roles"]["Row"];
 type ScoringRow = Database["public"]["Tables"]["lead_scoring_settings"]["Row"];
 type ScoringValues = Pick<ScoringRow, "valid_phone_points" | "valid_email_points" | "responded_call_points" | "expressed_interest_points" | "meeting_scheduled_points" | "converted_points" | "invalid_number_points" | "duplicate_points" | "junk_lead_points">;
-type PageKey = "overview" | "clients" | "leads" | "pipeline" | "team" | "follow-ups" | "reports" | "activity" | "security" | "settings" | "meta";
+type PageKey = "overview" | "clients" | "leads" | "pipeline" | "team" | "follow-ups" | "reports" | "activity" | "security" | "settings" | "meta" | "ai";
 
 const STATUSES = [
   "New Lead", "Contacted", "Interested", "Qualified", "Meeting Scheduled", "Negotiation", "Converted",
@@ -677,6 +679,7 @@ function BediflyCRM() {
         { key: "leads" as const, label: "All leads", icon: UsersRound }, { key: "team" as const, label: "Team", icon: Users },
         { key: "reports" as const, label: "Reports", icon: BarChart3 }, { key: "activity" as const, label: "Activity logs", icon: Activity },
         { key: "meta" as const, label: "Meta Integrations", icon: Target },
+        { key: "ai" as const, label: "AI Management", icon: Sparkles },
         { key: "security" as const, label: "Security & retention", icon: ShieldCheck },
         { key: "settings" as const, label: "Settings", icon: Settings2 },
       ]
@@ -685,7 +688,7 @@ function BediflyCRM() {
         { key: "leads" as const, label: role === "sales_exec" ? "My leads" : "Leads", icon: UsersRound },
         { key: "pipeline" as const, label: "Pipeline", icon: Workflow }, { key: "follow-ups" as const, label: "Follow-ups", icon: CalendarClock },
         { key: "team" as const, label: role === "sales_exec" ? "My performance" : "Sales team", icon: Users },
-        { key: "reports" as const, label: "Reports", icon: BarChart3 }, { key: "settings" as const, label: "Settings", icon: Settings2 },
+        { key: "reports" as const, label: "Reports", icon: BarChart3 }, { key: "ai" as const, label: "AI Studio", icon: Sparkles }, { key: "settings" as const, label: "Settings", icon: Settings2 },
         ...(role !== "sales_exec" ? [{ key: "meta" as const, label: "Meta Ads", icon: Target }] : []),
       ];
 
@@ -762,6 +765,7 @@ function BediflyCRM() {
           {page === "reports" && <ReportsPage leads={scopedLeads} members={members} onExport={(rows, name) => void exportLeads(rows, name)} onExportExcel={(rows, name) => void exportLeads(rows, name, "xlsx")} />}
           {page === "activity" && <ActivityPage leads={scopedLeads} stats={stats} organizations={organizations} />}
           {page === "security" && isMaster && <div className="space-y-6"><PageIntro eyebrow="PLATFORM PROTECTION" title="Security & retention" description="Manage Super Admin authentication and approved workspace data-retention controls." /><SuperAdminSecurityPanel /><RetentionDashboard /></div>}
+          {page === "ai" && (isMaster ? <AiManagement /> : <AiStudio organizationId={activeOrganization?.id ?? null} />)}
           {page === "settings" && <SettingsPage organization={activeOrganization} statuses={statusOptions} customStatus={customStatus} setCustomStatus={setCustomStatus} onAddStatus={addStatus} scoringValues={scoringValues} setScoringValues={setScoringValues} onSaveScoring={saveScoringSettings} isMaster={isMaster} canManageSettings={role !== "sales_exec"} saving={saving} />}
           {page === "meta" && role !== "sales_exec" && <MetaIntegration organizationId={isMaster ? activeOrganizationId || null : activeOrganization?.id ?? null} members={members} statuses={statusOptions} onOpenWorkspace={isMaster ? (id) => { setActiveOrganizationId(id); void refresh(id); } : undefined} />}
         </div>
@@ -1146,7 +1150,7 @@ function downloadCsv(rows: unknown[][], fileName: string) {
 function memberName(member: Member | undefined, fallback: string) { return member?.full_name || member?.email || fallback.slice(0, 8); }
 function initials(value: string) { return value.trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "B"; }
 function formatRole(role: string) { return role === "platform_admin" ? "Super Admin" : role === "client_admin" ? "Client Admin" : role === "sales_exec" ? "Sales Executive" : "Workspace member"; }
-function pageTitle(page: PageKey, isMaster: boolean) { const titles: Record<PageKey, string> = { overview: isMaster ? "Master overview" : "Workspace dashboard", clients: "Client management", leads: "Lead management", pipeline: "Sales pipeline", team: "Sales team", "follow-ups": "Follow-up management", reports: "Reports & exports", activity: "Platform activity", security: "Security & retention", settings: "Workspace settings", meta: "Meta Ads integrations" }; return titles[page]; }
+function pageTitle(page: PageKey, isMaster: boolean) { const titles: Record<PageKey, string> = { overview: isMaster ? "Master overview" : "Workspace dashboard", clients: "Client management", leads: "Lead management", pipeline: "Sales pipeline", team: "Sales team", "follow-ups": "Follow-up management", reports: "Reports & exports", activity: "Platform activity", security: "Security & retention", settings: "Workspace settings", ai: isMaster ? "AI Management" : "AI Studio", meta: "Meta Ads integrations" }; return titles[page]; }
 function greeting() { const hour = new Date().getHours(); return hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"; }
 function formatDate(value: string) { return new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); }
 function formatDateTime(value: string) { return new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }

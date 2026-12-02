@@ -50,3 +50,11 @@
 - [x] Add the authenticated daily retention worker route and 03:17 UTC schedule; automatic approval remains disabled for every workspace.
 - [x] Add and run focused security tests plus the full existing suite; do not publish or enable production CAPI.
 - [ ] After the next authorized publish, verify the daily retention worker and complete a user-led authenticator enrollment/recovery acceptance check.
+
+## Higgsfield AI Studio (centralized credits)
+- [x] Database: global settings, model catalogue, plans, workspace access, credit buckets, append-only ledger, generations, media, payments, alerts; atomic reserve/settle/adjust/renew functions (rollback-tested).
+- [x] Secure `/api/public/ai` backend, Higgsfield client (verify, estimate, submit, status, cancel, uploads), signed webhook receiver.
+- [x] Master Admin AI Management (11 sections) and client AI Studio (image, video, history, library, usage, subscription).
+- [ ] Live acceptance: verify the Higgsfield key, price and enable models, create a plan, assign two test workspaces and run real image/video generations (needs Super Admin sign-in and Higgsfield balance).
+- [ ] Optional: add HIGGSFIELD_WEBHOOK_SECRET for instant completion updates (polling works without it).
+- [ ] Online payments are not connected; subscriptions renew from manually recorded confirmed payments.
