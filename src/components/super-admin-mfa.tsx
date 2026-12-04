@@ -107,23 +107,28 @@ export function SuperAdminMfaGate({
   const [error, setError] = useState("");
   const [recovered, setRecovered] = useState(false);
   const [verified, setVerified] = useState(false);
+  const [checkingFactors, setCheckingFactors] = useState(true);
+  const [authenticatorMode, setAuthenticatorMode] = useState(mode);
+
+  async function findExistingFactor() {
+    const { data, error: factorError } = await supabase.auth.mfa.listFactors();
+    if (factorError) throw factorError;
+    const factors = data.all ?? data.totp;
+    return factors.find((item) => item.factor_type === "totp" && item.status === "verified")
+      ?? factors.find((item) => item.factor_type === "totp" && item.status === "unverified" && item.friendly_name === "Bedifly Super Admin");
+  }
 
   useEffect(() => {
-    if (mode !== "challenge") return;
     let alive = true;
-    void supabase.auth.mfa.listFactors().then(({ data, error: factorError }) => {
+    setCheckingFactors(true);
+    void findExistingFactor().then((existing) => {
       if (!alive) return;
-      if (factorError) {
-        setError(factorError.message);
-        return;
-      }
-      const verified = data.totp.find((item) => item.status === "verified");
-      if (!verified) {
-        setError("No verified authenticator was found. Use a recovery code or sign in again.");
-        return;
-      }
-      setFactor({ id: verified.id, qrCode: "", secret: "" });
-    });
+      setScreen(existing?.status === "verified" ? "challenge" : "enroll");
+      setAuthenticatorMode(existing?.status === "verified" ? "challenge" : "enroll");
+      setFactor(existing ? { id: existing.id, qrCode: "", secret: "" } : null);
+    }).catch((cause) => {
+      if (alive) setError(cause instanceof Error ? cause.message : "Authenticator status could not be checked. Sign in again.");
+    }).finally(() => { if (alive) setCheckingFactors(false); });
     return () => {
       alive = false;
     };
@@ -133,6 +138,13 @@ export function SuperAdminMfaGate({
     setBusy(true);
     setError("");
     try {
+      const existing = await findExistingFactor();
+      if (existing) {
+        setScreen(existing.status === "verified" ? "challenge" : "enroll");
+        setAuthenticatorMode(existing.status === "verified" ? "challenge" : "enroll");
+        setFactor({ id: existing.id, qrCode: "", secret: "" });
+        return;
+      }
       const { data, error: enrollError } = await supabase.auth.mfa.enroll({
         factorType: "totp",
         friendlyName: "Bedifly Super Admin",
@@ -236,7 +248,9 @@ export function SuperAdminMfaGate({
                 : `Enter the current 6-digit code for ${email}.`}
         </p>
 
-        {recoveryCodes.length > 0 ? (
+        {checkingFactors ? (
+          <p role="status" className="mt-6 text-sm text-muted-foreground">Checking your existing authenticator…</p>
+        ) : recoveryCodes.length > 0 ? (
           <div className="mt-6">
             <RecoveryCodePanel codes={recoveryCodes} onConfirm={onComplete} />
           </div>
@@ -280,7 +294,7 @@ export function SuperAdminMfaGate({
                 variant="ghost"
                 className="w-full"
                 onClick={() => {
-                  setScreen(mode);
+                  setScreen(authenticatorMode);
                   setError("");
                 }}
               >
@@ -309,6 +323,9 @@ export function SuperAdminMfaGate({
           </div>
         ) : (
           <form onSubmit={verify} className="mt-6 space-y-4">
+            {screen === "enroll" && factor && !factor.qrCode && (
+              <p className="text-sm text-muted-foreground">Your previous setup is unfinished. Enter the code from your existing Bedifly Super Admin authenticator entry to finish enrollment.</p>
+            )}
             {screen === "enroll" && factor?.qrCode && (
               <div className="grid gap-4 rounded-md border border-border p-4 sm:grid-cols-[160px_1fr]">
                 <img
@@ -380,16 +397,18 @@ export function SuperAdminMfaGate({
 
         {!recoveryCodes.length && !recovered && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-            <button
+            <Button
               type="button"
+              variant="link"
+              disabled={checkingFactors || busy}
               className="text-xs font-medium text-primary hover:underline"
               onClick={() => {
-                setScreen(screen === "recover" ? mode : "recover");
+                setScreen(screen === "recover" ? authenticatorMode : "recover");
                 setError("");
               }}
             >
               Use a recovery code
-            </button>
+            </Button>
             <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>
               <LogOut className="size-4" /> Sign out
             </Button>

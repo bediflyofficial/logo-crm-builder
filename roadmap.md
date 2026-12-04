@@ -44,6 +44,8 @@
 - [ ] Complete live two-workspace/two-Dataset acceptance, real Meta Test Event receipts, OAuth/lead sync verification, and scheduler-run confirmation; no credentials or receipts are currently available.
 
 ## Security hardening (Phase A/B only)
+- [x] Resume existing unverified TOTP enrollment and challenge verified factors without duplicate enrollment; signed-in code form verified, no factors deleted.
+- [ ] Complete real Super Admin code submission and subsequent login; requires the account owner to enter their authenticator code in the preview (never in chat).
 - [x] Apply additive Super Admin recovery-code and workspace-retention schema with MFA enrollment grace.
 - [x] Build authenticator enrollment, subsequent-session verification, recovery codes and recovery flow.
 - [x] Build retention monitoring, exact dry runs, legal holds, explicit approval and audited workspace deletion.

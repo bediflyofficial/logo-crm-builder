@@ -29,12 +29,13 @@ describe("Super Admin authenticator flow", () => {
     });
     challengeAndVerify.mockResolvedValue({ data: {}, error: null });
     listFactors.mockResolvedValue({
-      data: { totp: [{ id: "factor-existing", status: "verified" }] },
+      data: { totp: [{ id: "factor-existing", factor_type: "totp", status: "verified" }] },
       error: null,
     });
   });
 
   it("enrolls an authenticator, verifies it, and requires recovery-code confirmation", async () => {
+    listFactors.mockResolvedValue({ data: { all: [], totp: [] }, error: null });
     securityMock.mockResolvedValue({ codes: [recoveryCode, "BDY-BBBBB-BBBBB-BBBBB-BBBBB"] });
     const onComplete = vi.fn();
     render(
@@ -46,7 +47,7 @@ describe("Super Admin authenticator flow", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Start authenticator setup" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start authenticator setup" }));
     expect(await screen.findByAltText("Authenticator QR code for Bedifly CRM")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("6-digit authenticator code"), {
       target: { value: "123456" },
@@ -102,6 +103,7 @@ describe("Super Admin authenticator flow", () => {
         onSignOut={vi.fn()}
       />,
     );
+    await screen.findByLabelText("6-digit authenticator code");
     fireEvent.click(screen.getByRole("button", { name: "Use a recovery code" }));
     fireEvent.change(screen.getByLabelText("One-time recovery code"), {
       target: { value: recoveryCode.toLowerCase() },
@@ -136,5 +138,40 @@ describe("Super Admin authenticator flow", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid TOTP");
     expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("resumes an unverified factor from all rather than creating a duplicate", async () => {
+    listFactors.mockResolvedValue({ data: { all: [{ id: "unfinished", factor_type: "totp", status: "unverified", friendly_name: "Bedifly Super Admin" }], totp: [] }, error: null });
+    securityMock.mockResolvedValue({ codes: [recoveryCode] });
+    const onComplete = vi.fn();
+    render(<SuperAdminMfaGate mode="enroll" email="admin@example.com" onComplete={onComplete} onSignOut={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText("6-digit authenticator code"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify authenticator" }));
+    expect(await screen.findByText(recoveryCode)).toBeInTheDocument();
+    expect(challengeAndVerify).toHaveBeenCalledWith({ factorId: "unfinished", code: "123456" });
+    expect(enroll).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText("I have stored these recovery codes securely."));
+    fireEvent.click(screen.getByRole("button", { name: "Finish security setup" }));
+    expect(onComplete).toHaveBeenCalledOnce();
+  });
+
+  it("uses a verified factor even when the parent requested enrollment", async () => {
+    const onComplete = vi.fn();
+    render(<SuperAdminMfaGate mode="enroll" email="admin@example.com" onComplete={onComplete} onSignOut={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText("6-digit authenticator code"), { target: { value: "654321" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify authenticator" }));
+    await waitFor(() => expect(onComplete).toHaveBeenCalledOnce());
+    expect(challengeAndVerify).toHaveBeenCalledWith({ factorId: "factor-existing", code: "654321" });
+    expect(enroll).not.toHaveBeenCalled();
+    expect(securityMock).not.toHaveBeenCalled();
+  });
+
+  it("rechecks factors before enrollment to avoid a concurrently created factor", async () => {
+    listFactors.mockResolvedValueOnce({ data: { all: [], totp: [] }, error: null });
+    render(<SuperAdminMfaGate mode="enroll" email="admin@example.com" onComplete={vi.fn()} onSignOut={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start authenticator setup" }));
+    expect(await screen.findByLabelText("6-digit authenticator code")).toBeInTheDocument();
+    expect(enroll).not.toHaveBeenCalled();
   });
 });
