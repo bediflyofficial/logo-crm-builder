@@ -51,7 +51,12 @@ async function safeDetail(response: Response): Promise<string> {
   const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
   const detail = body?.detail;
   if (typeof detail === "string") return detail.slice(0, 200);
-  if (Array.isArray(detail)) return "The provider rejected one or more settings.";
+  if (Array.isArray(detail)) {
+    const fields = detail
+      .map((d) => (Array.isArray((d as { loc?: unknown }).loc) ? (d as { loc: unknown[] }).loc.filter((x) => typeof x === "string" && x !== "body").join(".") : ""))
+      .filter((f) => /^[a-z0-9_.]{1,40}$/i.test(f));
+    return fields.length ? `The provider rejected: ${[...new Set(fields)].join(", ")}.` : "The provider rejected one or more settings.";
+  }
   return `Provider error ${response.status}`;
 }
 
