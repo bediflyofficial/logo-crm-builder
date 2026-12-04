@@ -74,7 +74,8 @@ export function MetaConsentManager({ organizationId }: { organizationId: string 
     setEvidenceReference("");
     setRegion(latest?.region ?? "IN");
     setConsentSource("crm_manual");
-  }, [selectedLeadId, latest]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the lead or its latest record changes, not on background refetches
+  }, [selectedLeadId, latest?.id]);
 
   async function refresh() {
     await Promise.all([
