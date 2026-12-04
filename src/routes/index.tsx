@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -171,6 +171,7 @@ function BediflyCRM() {
   const [followUps, setFollowUps] = useState<FollowUp[]>([]);
   const [scoringValues, setScoringValues] = useState<ScoringValues>(DEFAULT_SCORING);
   const [loadingData, setLoadingData] = useState(false);
+  const loadedUserIdRef = useRef<string | null>(null);
   const [loadError, setLoadError] = useState("");
   const [page, setPage] = useState<PageKey>("overview");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -329,12 +330,17 @@ function BediflyCRM() {
       if (!alive) return;
       if (error && error.message !== "Auth session missing!") setAuthError(error.message);
       const current = data.user ? { id: data.user.id, email: data.user.email ?? "" } : null;
+      loadedUserIdRef.current = current?.id ?? null;
       setUser(current); setAuthReady(true);
       if (current) void loadWorkspace(current);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!alive || !["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
       const current = session?.user ? { id: session.user.id, email: session.user.email ?? "" } : null;
+      // Supabase re-emits SIGNED_IN when the tab regains focus. Reloading the
+      // workspace for the same user unmounts every screen and wipes unsaved forms.
+      if ((current?.id ?? null) === loadedUserIdRef.current) return;
+      loadedUserIdRef.current = current?.id ?? null;
       setUser(current);
       if (current) void loadWorkspace(current);
       else { setRole(""); setHasWorkspaceAccess(false); setOrganizations([]); setAllLeads([]); setMembers([]); setFollowUps([]); }
@@ -384,7 +390,7 @@ function BediflyCRM() {
     await queryClient.cancelQueries(); queryClient.clear();
     const { error } = await supabase.auth.signOut();
     if (error) { toast.error(error.message); return; }
-    setUser(null); setRole(""); setOrganizations([]); setAllLeads([]); setMembers([]); setFollowUps([]);
+    loadedUserIdRef.current = null; setUser(null); setRole(""); setOrganizations([]); setAllLeads([]); setMembers([]); setFollowUps([]);
     setMfaRequirement("checking"); setHasWorkspaceAccess(false);
     setPage("overview");
   }
