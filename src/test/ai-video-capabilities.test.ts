@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchesReferenceBytes, referencePayload, validateReferences, validateReferenceSettings, videoCapabilities, videoParamFields, type ReferenceMedia, type ReferenceSettings } from "@/lib/ai-video-capabilities";
+import { matchesReferenceBytes, referencePayload, validateReferences, validateReferenceSettings, videoCapabilities, videoParamFields, providerVideoParams, type ReferenceMedia, type ReferenceSettings } from "@/lib/ai-video-capabilities";
 import { buildModelParams, calculateCredits, type PricingModel } from "@/lib/ai-studio-rules";
 
 const endpoint = "bytedance/seedance-2.0/text-to-video";
@@ -59,5 +59,41 @@ describe("documented video capabilities", () => {
     const model: PricingModel = { pricing_method: "fixed", base_credits: 100, min_credits: 1, duration_multipliers: {}, resolution_multipliers: {}, audio_multiplier: 1, reference_adjustment: 10, charge_per_output: false, markup_percent: 0, params_schema: [] };
     expect(calculateCredits(model, {}, { referencePresent: true })).toEqual({ ok: true, credits: 110 });
     expect(calculateCredits(model, {})).toEqual({ ok: true, credits: 100 });
+  });
+});
+describe("Seedance 2.0 provider payload types", () => {
+  const stored = [
+    { key: "duration", label: "Duration", type: "select" as const, default: "5", options: ["4", "5", "6", "8", "10", "12", "15"] },
+    { key: "resolution", label: "Resolution", type: "select" as const, default: "720p", options: ["480p", "720p", "1080p", "4k"] },
+    { key: "aspect_ratio", label: "Aspect Ratio", type: "select" as const, default: "16:9", options: ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"] },
+    { key: "generate_audio", label: "Generate Audio", type: "boolean" as const, default: true },
+  ];
+  const send = (mode: "text-to-video" | "image-to-video" | "reference-to-video", input: Record<string, unknown>) => {
+    const built = buildModelParams(videoParamFields(endpoint, mode, stored).filter((f) => f.key !== "image_url"), input);
+    if (!built.ok) throw new Error(built.reason);
+    const typed = providerVideoParams(`bytedance/seedance-2.0/${mode}`, built.params);
+    if (!typed.ok) throw new Error(typed.reason);
+    return typed.params;
+  };
+  it("sends duration as an integer and generate_audio as a boolean in every mode", () => {
+    for (const mode of ["text-to-video", "image-to-video", "reference-to-video"] as const) {
+      const params = send(mode, { duration: "5", resolution: "720p", generate_audio: "true" });
+      expect(params["duration"]).toBe(5);
+      expect(JSON.stringify(params)).toContain('"duration":5');
+      expect(params["generate_audio"]).toBe(true);
+      expect(params["resolution"]).toBe("720p");
+    }
+  });
+  it("keeps aspect_ratio for text and reference modes and omits it for image-to-video", () => {
+    expect(send("text-to-video", {})["aspect_ratio"]).toBe("16:9");
+    expect(send("reference-to-video", {})["aspect_ratio"]).toBe("16:9");
+    expect("aspect_ratio" in send("image-to-video", {})).toBe(false);
+  });
+  it("rejects durations the documented schema does not allow", () => {
+    for (const duration of ["5.5", 3, 16, "abc", ""]) expect(providerVideoParams(endpoint, { duration }).ok).toBe(false);
+  });
+  it("leaves other providers' settings untouched", () => {
+    const params = { duration: "5" };
+    expect(providerVideoParams("kling-video/v2.5-turbo/pro/text-to-video", params)).toEqual({ ok: true, params });
   });
 });

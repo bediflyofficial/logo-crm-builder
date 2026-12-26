@@ -1,7 +1,7 @@
 import { AdminError, type authenticateCaller } from "@/lib/crm-admin.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { z } from "zod";
-import { matchesReferenceBytes, referencePayload, referenceSettings, referenceSettingsSchema, referenceSizeLimit, validateReferences, validateReferenceSettings, videoCapabilities, videoParamFields } from "./ai-video-capabilities";
+import { matchesReferenceBytes, referencePayload, referenceSettings, referenceSettingsSchema, referenceSizeLimit, validateReferences, validateReferenceSettings, providerVideoParams, videoCapabilities, videoParamFields } from "./ai-video-capabilities";
 import type { Database, Json } from "@/integrations/supabase/types";
 import {
   accessInput,
@@ -261,9 +261,11 @@ async function prepareVideoParams(caller: Caller, model: ModelRow, input: z.infe
   const secureFrames = mode === "image-to-video" && capability.referenceEndpoint;
   const built = buildModelParams(secureFrames ? fields.filter((f) => f.key !== "image_url") : fields, input.params);
   if (!built.ok) fail(built.reason);
-  const params: Record<string, unknown> = { ...built.params };
   let endpoint = model.endpoint_path;
   if (mode && capability.referenceEndpoint) endpoint = `bytedance/seedance-2.0/${mode}`;
+  const typed = providerVideoParams(endpoint, built.params);
+  if (!typed.ok) fail(typed.reason);
+  const params: Record<string, unknown> = { ...typed.params };
   if (mode === "reference-to-video" || secureFrames) {
     const { data, error } = await supabaseAdmin.from("ai_media").select("*").eq("organization_id", input.organizationId).in("id", input.referenceIds).is("deleted_at", null);
     if (error || !data || data.length !== input.referenceIds.length) fail("A reference is unavailable in this workspace.", 403);

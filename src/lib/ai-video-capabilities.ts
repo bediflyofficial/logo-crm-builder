@@ -70,6 +70,31 @@ export function referencePayload(media: (ReferenceMedia & { url: string })[]): R
   return payload;
 }
 
+const SEEDANCE_RESOLUTIONS = ["480p", "720p", "1080p", "4k"];
+const SEEDANCE_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"];
+/** Converts settings to the JSON types the official Seedance 2.0 schema requires (duration is an
+ * integer, generate_audio a boolean), whatever type the stored model settings or the browser used. */
+export function providerVideoParams(endpoint: string, params: Record<string, unknown>): { ok: true; params: Record<string, unknown> } | { ok: false; reason: string } {
+  if (!endpoint.startsWith(seedance)) return { ok: true, params };
+  const out: Record<string, unknown> = { ...params };
+  if (out["duration"] != null) {
+    const duration = typeof out["duration"] === "string" ? Number(out["duration"].trim() || NaN) : out["duration"];
+    if (typeof duration !== "number" || !Number.isInteger(duration) || duration < 4 || duration > 15) return { ok: false, reason: "Duration must be a whole number of seconds from 4 to 15." };
+    out["duration"] = duration;
+  }
+  if (out["generate_audio"] != null) out["generate_audio"] = out["generate_audio"] === true || out["generate_audio"] === "true";
+  if (out["resolution"] != null) {
+    out["resolution"] = String(out["resolution"]);
+    if (!SEEDANCE_RESOLUTIONS.includes(out["resolution"] as string)) return { ok: false, reason: "Choose a supported resolution." };
+  }
+  if (out["aspect_ratio"] != null) {
+    out["aspect_ratio"] = String(out["aspect_ratio"]);
+    if (!SEEDANCE_RATIOS.includes(out["aspect_ratio"] as string)) return { ok: false, reason: "Choose a supported aspect ratio." };
+    if (endpoint.endsWith("/image-to-video")) delete out["aspect_ratio"];
+  }
+  return { ok: true, params: out };
+}
+
 export function videoParamFields(endpoint: string, mode: VideoMode, original: ParamField[]): ParamField[] {
   if (!videoCapabilities(endpoint).referenceEndpoint || mode === "text-to-video") return original;
   const fields = original.filter((f) => ["duration", "resolution", "generate_audio", ...(mode === "reference-to-video" ? ["aspect_ratio"] : [])].includes(f.key)).map((f) => {
