@@ -204,6 +204,13 @@
       "when": 1796219172045,
       "tag": "0028_ai_studio_credits_and_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798257008937,
+      "tag": "0029_ai_reference_video_capabilities",
+      "breakpoints": true
     }
   ]
 }

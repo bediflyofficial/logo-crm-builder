@@ -420,6 +420,7 @@ export type Database = {
           provider: string
           provider_cost_estimate_usd: number | null
           reference_adjustment: number
+          reference_settings: NonNullable<Json>
           resolution_multipliers: NonNullable<Json>
           updated_at: string
           verification_status: string
@@ -447,6 +448,7 @@ export type Database = {
           provider?: string
           provider_cost_estimate_usd?: number | null
           reference_adjustment?: number
+          reference_settings?: NonNullable<Json>
           resolution_multipliers?: NonNullable<Json>
           updated_at?: string
           verification_status?: string
@@ -473,6 +475,7 @@ export type Database = {
           provider?: string
           provider_cost_estimate_usd?: number | null
           reference_adjustment?: number
+          reference_settings?: NonNullable<Json>
           resolution_multipliers?: NonNullable<Json>
           updated_at?: string
           verification_status?: string

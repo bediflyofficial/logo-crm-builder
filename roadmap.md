@@ -60,3 +60,8 @@
 - [ ] Live acceptance: verify the Higgsfield key, price and enable models, create a plan, assign two test workspaces and run real image/video generations (needs Super Admin sign-in and Higgsfield balance).
 - [ ] Optional: add HIGGSFIELD_WEBHOOK_SECRET for instant completion updates (polling works without it).
 - [ ] Online payments are not connected; subscriptions renew from manually recorded confirmed payments.
+
+## Shared Reference-to-Video
+- [ ] Add documented capability registry, reusable uploads/library selection and Super Admin controls.
+- [ ] Integrate workspace-scoped private references with existing generation, pricing and refund pipeline; test authorization and payloads.
+- [ ] Run live paid acceptance with an approved non-customer reference and funded provider account; do not mark models live-tested beforehand.

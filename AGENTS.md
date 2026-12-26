@@ -49,3 +49,4 @@ use the editor.
 - Reserve, refund, adjust and renew Bedifly AI Credits only through the atomic `ai_*` database functions over per-kind credit buckets and an append-only ledger; this prevents double spending and negative balances.
 - Keep the Higgsfield model catalogue, plan contents and credit prices in the database, seeded only from Higgsfield's official docs; clients only send params for documented fields and an unpriced model is blocked.
 - Submit Higgsfield jobs with the stored idempotency key and retry only ambiguous failures with the same key; settle from the provider's authoritative status and copy outputs into the private `ai-media` bucket before the 7-day provider expiry.
+- Keep video reference adapters in the shared documented capability registry; resolve workspace-owned media IDs server-side and persist the chosen endpoint during atomic reservation, so alternate modes cannot cross tenants or bypass the existing wallet.

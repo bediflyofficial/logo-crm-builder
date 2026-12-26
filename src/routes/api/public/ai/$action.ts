@@ -26,7 +26,23 @@ export const Route = createFileRoute("/api/public/ai/$action")({
         const { runAiAction } = await import("@/lib/ai-studio.server");
         try {
           const caller = await authenticateCaller(request);
-          const body = await request.json().catch(() => ({}));
+          let body: unknown;
+          if (params.action === "upload-reference-file") {
+            if (Number(request.headers.get("content-length") ?? 0) > 21 * 1024 * 1024) throw new AdminError("Reference file exceeds the upload size limit.", 413);
+            const reader = request.body?.getReader();
+            if (!reader) throw new AdminError("Choose a reference file.", 400);
+            const parts: Uint8Array[] = [];
+            let total = 0;
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              total += value.byteLength;
+              if (total > 21 * 1024 * 1024) { await reader.cancel(); throw new AdminError("Reference file exceeds the upload size limit.", 413); }
+              parts.push(value);
+            }
+            const form = await new Response(new Blob(parts as BlobPart[]), { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData();
+            body = { organizationId: form.get("organizationId"), modelId: form.get("modelId"), videoMode: form.get("videoMode"), file: form.get("file") };
+          } else body = await request.json().catch(() => ({}));
           return Response.json(await runAiAction(params.action as AiAction, caller, body), { headers });
         } catch (error) {
           if (error instanceof AdminError) return Response.json({ error: error.message }, { status: error.status, headers });

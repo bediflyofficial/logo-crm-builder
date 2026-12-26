@@ -10,8 +10,10 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { callAiApi } from "@/lib/ai-studio-client";
 import type { ParamField } from "@/lib/ai-studio-rules";
+import { AiReferenceUpload } from "@/components/ai-reference-upload";
+import { NO_REFERENCES, referenceSettings, videoCapabilities, videoParamFields, VIDEO_MODES, type VideoMode, type ReferenceMedia, type ReferenceSettings } from "@/lib/ai-video-capabilities";
 
-type StudioModel = { id: string; name: string; description: string; generationType: "image" | "video"; generationMode: string; paramsSchema: ParamField[]; priced: boolean; fixedFrom: number | null; verified: string };
+type StudioModel = { id: string; name: string; description: string; generationType: "image" | "video"; generationMode: string; paramsSchema: ParamField[]; priced: boolean; fixedFrom: number | null; verified: string; endpointPath: string; referenceSettings: ReferenceSettings };
 type Wallet = { subscription: number; bonus: number; purchased: number; subscriptionAllocated: number; bonusAllocated: number; purchasedAllocated: number; total: number; allocated: number; nextExpiry: string | null; usedThisMonth: number };
 type Subscription = { planName: string | null; price: number | null; currency: string | null; billingCycle: string | null; monthlyCredits: number | null; status: string; start: string | null; end: string | null; maxVideoDuration: number | null; allowedResolutions: string[] };
 type StudioState = { blocked: string | null; blockMessage: string | null; isWorkspaceAdmin: boolean; membersCanGenerate: boolean; wallet: Wallet; subscription: Subscription; models: StudioModel[] };
@@ -62,12 +64,18 @@ function Generator({ type, organizationId, state }: { type: "image" | "video"; o
   const model = models.find((m) => m.id === modelId);
   const [prompt, setPrompt] = useState("");
   const [params, setParams] = useState<Record<string, unknown>>({});
+  const [videoMode, setVideoMode] = useState<VideoMode | null>(null);
+  const [references, setReferences] = useState<ReferenceMedia[]>([]);
+  const capability = videoCapabilities(model?.endpointPath ?? "");
+  const mode = videoMode ?? (model?.endpointPath?.endsWith("/image-to-video") ? "image-to-video" : "text-to-video");
+  const referenceMode = type === "video" && Boolean(capability.referenceEndpoint) && mode !== "text-to-video";
+  const refSettings = mode === "image-to-video" ? { ...NO_REFERENCES, enabled: true, image: true, maxCount: 1, formats: ["image/png", "image/jpeg", "image/webp"] as ReferenceSettings["formats"] } : referenceSettings(model?.referenceSettings);
   const [preview, setPreview] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [busy, setBusy] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
-  useEffect(() => { setParams({}); setPreview({}); setQuote(null); }, [modelId]);
+  useEffect(() => { setParams({}); setPreview({}); setQuote(null); setVideoMode(null); setReferences([]); }, [modelId, organizationId]);
   const disabled = Boolean(state.blocked) || !model;
 
   async function upload(field: ParamField, file: File | undefined) {
@@ -82,13 +90,13 @@ function Generator({ type, organizationId, state }: { type: "image" | "video"; o
     if (!model) return;
     if (prompt.trim().length < 3) { toast.error("Write a prompt of at least 3 characters."); return; }
     setBusy(true);
-    try { setQuote(await callAiApi<Quote>("quote", { organizationId, modelId: model.id, prompt, params })); } catch (e) { toast.error(errText(e)); } finally { setBusy(false); }
+    try { setQuote(await callAiApi<Quote>("quote", { organizationId, modelId: model.id, prompt, params, ...(type === "video" ? { videoMode: mode, referenceIds: references.map((m) => m.id) } : {}) })); } catch (e) { toast.error(errText(e)); } finally { setBusy(false); }
   }
   async function confirm() {
     if (!model || !quote || !quote.priced) return;
     setBusy(true);
     try {
-      const r = await callAiApi<{ generation: Generation }>("generate", { organizationId, modelId: model.id, prompt, params, idempotencyKey: crypto.randomUUID(), confirmedCredits: quote.credits });
+      const r = await callAiApi<{ generation: Generation }>("generate", { organizationId, modelId: model.id, prompt, params, ...(type === "video" ? { videoMode: mode, referenceIds: references.map((m) => m.id) } : {}), idempotencyKey: crypto.randomUUID(), confirmedCredits: quote.credits });
       setActiveId(r.generation.id); setQuote(null); toast.success("Generation started.");
       void qc.invalidateQueries({ queryKey: ["ai-studio", organizationId] });
     } catch (e) { toast.error(errText(e)); } finally { setBusy(false); }
@@ -98,14 +106,16 @@ function Generator({ type, organizationId, state }: { type: "image" | "video"; o
   return <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
     <section className="crm-card space-y-4 p-5">
       <label className="block text-sm font-medium">Model
-        <select className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={modelId} onChange={(e) => setModelId(e.target.value)} disabled={Boolean(state.blocked)}>{models.map((m) => <option key={m.id} value={m.id}>{m.name}{m.fixedFrom ? ` — from ${m.fixedFrom} credits` : ""}</option>)}</select>
+        <select className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={modelId} onChange={(e) => setModelId(e.target.value)} disabled={Boolean(state.blocked) || uploading || busy}>{models.map((m) => <option key={m.id} value={m.id}>{m.name}{m.fixedFrom ? ` — from ${m.fixedFrom} credits` : ""}</option>)}</select>
       </label>
       {model && <p className="text-xs text-muted-foreground">{model.description} · {model.generationMode}{model.verified !== "live_verified" ? " · settings from Higgsfield's documentation" : ""}{!model.priced ? " · not priced yet" : ""}</p>}
+      {type === "video" && <fieldset disabled={disabled || uploading || busy}><legend className="mb-2 text-sm font-medium">Generation mode</legend><div className="flex flex-wrap gap-2">{VIDEO_MODES.map((v) => <Button key={v} type="button" size="sm" variant={mode === v ? "default" : "outline"} aria-pressed={mode === v} disabled={!capability.modes.includes(v) || (v === "reference-to-video" && !referenceSettings(model?.referenceSettings).enabled)} onClick={() => { setVideoMode(v); setParams({}); setReferences([]); setQuote(null); }}>{v === "text-to-video" ? "Text-to-Video" : v === "image-to-video" ? "Image-to-Video" : "Reference-to-Video"}</Button>)}</div>{!capability.referenceEndpoint && <p className="mt-2 text-xs text-muted-foreground">Unsupported modes are disabled for this model.</p>}</fieldset>}
       <label className="block text-sm font-medium">Prompt
         <Textarea className="mt-1 min-h-32" value={prompt} maxLength={4000} onChange={(e) => { setPrompt(e.target.value); setQuote(null); }} placeholder={type === "image" ? "Describe the image: subject, setting, lighting, style…" : "Describe the scene, motion and camera…"} disabled={disabled} />
         <span className="mt-1 block text-right text-xs text-muted-foreground">{prompt.length}/4000 · clear, specific prompts work best</span>
       </label>
-      <div className="grid gap-3 sm:grid-cols-2">{model?.paramsSchema.map((f) => <ParamInput key={f.key} field={f} value={params[f.key]} preview={preview[f.key]} disabled={disabled || uploading} onChange={(v) => { setParams((p) => ({ ...p, [f.key]: v })); setQuote(null); }} onUpload={(file) => void upload(f, file)} />)}</div>
+      <div className="grid gap-3 sm:grid-cols-2">{(model ? (type === "video" ? videoParamFields(model.endpointPath, mode, model.paramsSchema) : model.paramsSchema) : []).filter((f) => !referenceMode || f.type !== "image_url").map((f) => <ParamInput key={f.key} field={f} value={params[f.key]} preview={preview[f.key]} disabled={disabled || uploading} onChange={(v) => { setParams((p) => ({ ...p, [f.key]: v })); setQuote(null); }} onUpload={(file) => void upload(f, file)} />)}</div>
+      {referenceMode && model && <AiReferenceUpload key={`${model.id}:${mode}`} organizationId={organizationId} modelId={model.id} endpoint={model.endpointPath} settings={refSettings} mode={mode} value={references} onChange={(v) => { setReferences(v); setQuote(null); }} onBusy={setUploading} disabled={disabled || busy} />}
       {uploading && <p className="flex items-center gap-2 text-xs text-muted-foreground"><LoaderCircle className="size-3 animate-spin" />Uploading reference</p>}
       {!quote ? <Button onClick={() => void review()} disabled={disabled || busy || uploading}>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />}Review cost</Button> :
         <div className="rounded-md border border-border p-4 text-sm">

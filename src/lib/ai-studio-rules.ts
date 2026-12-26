@@ -6,6 +6,7 @@ export const AI_CLIENT_ACTIONS = [
   "studio-state",
   "quote",
   "upload-reference",
+  "upload-reference-file",
   "generate",
   "generation-status",
   "cancel-generation",
@@ -32,6 +33,7 @@ export const AI_ADMIN_ACTIONS = [
   "admin-save-plan",
   "admin-models",
   "admin-save-model",
+  "admin-save-references",
   "admin-generations",
   "admin-sync-pending",
   "admin-financials",
@@ -95,7 +97,7 @@ export type PriceResult = { ok: true; credits: number } | { ok: false; reason: s
 export function calculateCredits(
   model: PricingModel,
   params: Record<string, unknown>,
-  options: { providerCostUsd?: number | null; creditsPerUsd?: number | null } = {},
+  options: { providerCostUsd?: number | null; creditsPerUsd?: number | null; referencePresent?: boolean } = {},
 ): PriceResult {
   let credits: number;
   if (model.pricing_method === "fixed") {
@@ -116,7 +118,7 @@ export function calculateCredits(
   const resolution = params["resolution"];
   if (resolution != null) credits *= model.resolution_multipliers[String(resolution)] ?? 1;
   if (params["audio"] === true || params["generate_audio"] === true) credits *= model.audio_multiplier || 1;
-  const hasReference = model.params_schema.some(
+  const hasReference = options.referencePresent || model.params_schema.some(
     (field) => field.type === "image_url" && typeof params[field.key] === "string" && params[field.key] !== "",
   );
   if (hasReference) credits += model.reference_adjustment || 0;
@@ -236,7 +238,7 @@ export function studioBlock(snapshot: AccessSnapshot, now = new Date()): string 
 const uuid = z.string().uuid();
 const reason = z.string().trim().min(3, "Enter a reason for this change.").max(300);
 export const orgInput = z.object({ organizationId: uuid });
-export const quoteInput = orgInput.extend({ modelId: uuid, prompt: z.string().max(4000).default(""), params: z.record(z.string(), z.unknown()).default({}) });
+export const quoteInput = orgInput.extend({ modelId: uuid, prompt: z.string().max(4000).default(""), params: z.record(z.string(), z.unknown()).default({}), videoMode: z.enum(["text-to-video", "image-to-video", "reference-to-video"]).optional(), referenceIds: z.array(uuid).max(15).default([]) });
 export const generateInput = quoteInput.extend({
   prompt: z.string().trim().min(3, "Write a prompt of at least 3 characters.").max(4000),
   idempotencyKey: uuid,

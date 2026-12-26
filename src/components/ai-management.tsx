@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { callAiApi } from "@/lib/ai-studio-client";
 import type { Database } from "@/integrations/supabase/types";
+import { AiReferenceSettings } from "@/components/ai-reference-settings";
 
 type T = Database["public"]["Tables"];
 type Settings = T["ai_global_settings"]["Row"];
@@ -293,6 +294,7 @@ function ModelsTab({ mode }: { mode: "catalogue" | "pricing" }) {
         {text("description", "Description")}
         <Field label="Documented settings (JSON list: key, label, type select/number/boolean/text/textarea/image_url, options, default, min, max, required)"><Textarea className="min-h-48 font-mono text-xs" value={String(form["paramsSchema"])} onChange={(e) => setForm({ ...form, paramsSchema: e.target.value })} /></Field>
         {toggle("enabled", "Available to clients (requires a price)")}
+        {form["id"] && form["generationType"] === "video" && <AiReferenceSettings key={String(form["id"])} modelId={String(form["id"])} endpoint={String(form["endpointPath"])} initial={models.data.models.find((m) => m.id === form["id"])?.reference_settings} onSaved={() => { void qc.invalidateQueries({ queryKey: ["ai-admin-models"] }); }} />}
       </> : <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Pricing method"><select className={`${sel} w-full`} value={String(form["pricingMethod"])} onChange={(e) => setForm({ ...form, pricingMethod: e.target.value })}><option value="fixed">Fixed credit price</option><option value="cost_based">Cost-based (live estimate)</option></select></Field>
         {text("baseCredits", "Base credits (fixed)", "number")}{text("minCredits", "Minimum charge", "number")}{text("markupPercent", "Markup % (cost-based)", "number")}{text("durationMultipliers", 'Duration multipliers JSON, e.g. {"10":2}')}{text("resolutionMultipliers", 'Resolution multipliers JSON, e.g. {"4K":1.5}')}{text("audioMultiplier", "Audio multiplier", "number")}{text("referenceAdjustment", "Reference input adjustment (credits)", "number")}{text("providerCostEstimateUsd", "Provider cost estimate (USD, reference)", "number")}

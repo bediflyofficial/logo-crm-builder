@@ -15,7 +15,7 @@ function caller(opts: { platformAdmin?: boolean; member?: boolean; aal?: "aal1" 
 describe("AI endpoint authorization and workspace isolation", () => {
   beforeEach(() => vi.clearAllMocks());
   it("normal clients cannot call Master Admin actions", async () => {
-    for (const action of ["admin-adjust-credits", "admin-update-access", "admin-update-global", "admin-save-model", "admin-financials"] as const) {
+    for (const action of ["admin-adjust-credits", "admin-update-access", "admin-update-global", "admin-save-model", "admin-financials", "admin-save-references"] as const) {
       await expect(runAiAction(action, caller({ member: true }), { organizationId: orgA })).rejects.toMatchObject({ status: 403 });
     }
     expect(adminRpc).not.toHaveBeenCalled();
@@ -34,5 +34,9 @@ describe("AI endpoint authorization and workspace isolation", () => {
   it("a non-member cannot start a paid generation", async () => {
     await expect(runAiAction("generate", caller({ member: false }), { organizationId: orgA, modelId: orgA, prompt: "hello there", params: {}, idempotencyKey: orgA, confirmedCredits: 10 })).rejects.toMatchObject({ status: 403 });
     expect(adminRpc).not.toHaveBeenCalled();
+  });
+  it("a non-member cannot upload private video references", async () => {
+    await expect(runAiAction("upload-reference-file", caller({ member: false }), { organizationId: orgA, modelId: orgA, videoMode: "reference-to-video", file: new File(["x"], "test.png", { type: "image/png" }) })).rejects.toMatchObject({ status: 403 });
+    expect(adminFrom).not.toHaveBeenCalled();
   });
 });

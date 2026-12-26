@@ -1,5 +1,7 @@
 import { AdminError, type authenticateCaller } from "@/lib/crm-admin.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { z } from "zod";
+import { matchesReferenceBytes, referencePayload, referenceSettings, referenceSettingsSchema, referenceSizeLimit, validateReferences, validateReferenceSettings, videoCapabilities, videoParamFields } from "./ai-video-capabilities";
 import type { Database, Json } from "@/integrations/supabase/types";
 import {
   accessInput,
@@ -154,14 +156,15 @@ async function loadModel(modelId: string) {
   return data;
 }
 
-async function priceFor(model: ModelRow, params: Record<string, unknown>, prompt: string) {
+async function priceFor(model: ModelRow, params: Record<string, unknown>, prompt: string, endpoint = model.endpoint_path) {
   const settings = await globalSettings();
   const providerParams = { prompt, ...params };
-  const cost = providerConfigured() ? await estimateCost(model.endpoint_path, providerParams) : null;
+  const cost = providerConfigured() ? await estimateCost(endpoint, providerParams) : null;
   const providerCost = cost ?? (model.provider_cost_estimate_usd != null ? Number(model.provider_cost_estimate_usd) : null);
   const price = calculateCredits(pricingModel(model), params, {
     providerCostUsd: model.pricing_method === "cost_based" ? cost : providerCost,
     creditsPerUsd: settings.credits_per_usd != null ? Number(settings.credits_per_usd) : null,
+    referencePresent: ["image_urls", "video_urls", "audio_urls"].some((key) => Array.isArray(params[key]) && (params[key] as unknown[]).length > 0),
   });
   return { price, providerCost };
 }
@@ -202,6 +205,8 @@ async function studioState(caller: Caller, body: unknown) {
         description: m.description,
         generationType: m.generation_type,
         generationMode: m.generation_mode,
+        endpointPath: m.endpoint_path,
+        referenceSettings: referenceSettings(m.reference_settings),
         paramsSchema: (m.params_schema as unknown as ParamField[]).filter((field) => {
           if (field.key === "duration" && plan.max_video_duration) field.options = (field.options ?? []).filter((o) => Number(o) <= plan.max_video_duration!);
           if (field.key === "resolution" && plan.allowed_resolutions.length) field.options = (field.options ?? []).filter((o) => plan.allowed_resolutions.includes(String(o)));
@@ -240,12 +245,42 @@ async function quote(caller: Caller, body: unknown) {
   const input = quoteInput.parse(body);
   await requireMember(caller, input.organizationId);
   const model = await loadModel(input.modelId);
-  const built = buildModelParams(pricingModel(model).params_schema, input.params);
-  if (!built.ok) fail(built.reason);
-  const { price } = await priceFor(model, built.params, input.prompt);
+  const built = await prepareVideoParams(caller, model, input);
+  const { price } = await priceFor(model, built.params, input.prompt, built.endpoint);
   const wallet = await balanceByKind(input.organizationId);
   if (!price.ok) return { priced: false, reason: price.reason, balance: wallet.total };
   return { priced: true, credits: price.credits, balance: wallet.total, remainingAfter: wallet.total - price.credits, sufficient: wallet.total >= price.credits };
+}
+
+async function prepareVideoParams(caller: Caller, model: ModelRow, input: z.infer<typeof quoteInput>) {
+  const mode = input.videoMode;
+  const capability = videoCapabilities(model.endpoint_path);
+  if (mode && (model.generation_type !== "video" || !capability.modes.includes(mode))) fail("This video mode is not supported by the selected model.");
+  const fields = mode ? videoParamFields(model.endpoint_path, mode, pricingModel(model).params_schema) : pricingModel(model).params_schema;
+  // Shared uploads pass media IDs, never arbitrary client URLs, for Seedance reference/frame modes.
+  const secureFrames = mode === "image-to-video" && capability.referenceEndpoint;
+  const built = buildModelParams(secureFrames ? fields.filter((f) => f.key !== "image_url") : fields, input.params);
+  if (!built.ok) fail(built.reason);
+  const params: Record<string, unknown> = { ...built.params };
+  let endpoint = model.endpoint_path;
+  if (mode && capability.referenceEndpoint) endpoint = `bytedance/seedance-2.0/${mode}`;
+  if (mode === "reference-to-video" || secureFrames) {
+    const { data, error } = await supabaseAdmin.from("ai_media").select("*").eq("organization_id", input.organizationId).in("id", input.referenceIds).is("deleted_at", null);
+    if (error || !data || data.length !== input.referenceIds.length) fail("A reference is unavailable in this workspace.", 403);
+    const ordered = input.referenceIds.map((id) => data.find((m) => m.id === id)!);
+    const settings = secureFrames ? { enabled: true, image: true, video: false, audio: false, maxCount: 1, formats: ["image/png", "image/jpeg", "image/webp"] as const } : referenceSettings(model.reference_settings);
+    const problem = validateReferences(model.endpoint_path, { ...settings, formats: [...settings.formats] }, ordered);
+    if (problem) fail(problem);
+    const signed = [];
+    for (const media of ordered) {
+      const { data: link, error: linkError } = await supabaseAdmin.storage.from(BUCKET).createSignedUrl(media.storage_path, 7 * 86400);
+      if (linkError || !link) fail("The private reference link could not be created.", 500);
+      signed.push({ ...media, url: link.signedUrl });
+    }
+    if (secureFrames) params["image_url"] = signed[0]!.url;
+    else Object.assign(params, referencePayload(signed));
+  } else if (input.referenceIds.length) fail("References are not supported in this mode.");
+  return { params, endpoint, mode: mode && capability.referenceEndpoint ? mode : null };
 }
 
 async function saveOutputs(gen: GenerationRow, status: ProviderStatus) {
@@ -377,9 +412,8 @@ async function generate(caller: Caller, body: unknown) {
   if (!isAdmin && access && !access.members_can_generate) fail("Your workspace administrator has not enabled AI generation for team members.", 403);
   if (!providerConfigured()) fail("AI generation is temporarily unavailable. Please try again later.", 503);
   const model = await loadModel(input.modelId);
-  const built = buildModelParams(pricingModel(model).params_schema, input.params);
-  if (!built.ok) fail(built.reason);
-  const { price, providerCost } = await priceFor(model, built.params, input.prompt);
+  const built = await prepareVideoParams(caller, model, input);
+  const { price, providerCost } = await priceFor(model, built.params, input.prompt, built.endpoint);
   if (!price.ok) fail(price.reason, 409);
   if (price.credits !== input.confirmedCredits) fail(`The price changed to ${price.credits} credits. Please review and confirm again.`, 409);
   const { data: genId, error } = await supabaseAdmin.rpc("ai_reserve_generation", {
@@ -388,7 +422,7 @@ async function generate(caller: Caller, body: unknown) {
     _model_id: model.id,
     _credits: price.credits,
     _prompt: input.prompt,
-    _params: built.params as Json,
+    _params: { ...built.params, ...(built.mode ? { __video_mode: built.mode } : {}) } as Json,
     _idempotency_key: input.idempotencyKey,
     _cost_estimate: (providerCost ?? null) as unknown as number,
   });
@@ -487,6 +521,43 @@ async function uploadRef(caller: Caller, body: unknown) {
   } catch {
     fail("The reference image could not be uploaded. Please try again.", 502);
   }
+}
+
+async function uploadReferenceFile(caller: Caller, body: unknown) {
+  const input = orgInput.extend({ modelId: z.string().uuid(), videoMode: z.enum(["image-to-video", "reference-to-video"]), file: z.instanceof(File) }).parse(body);
+  await requireMember(caller, input.organizationId);
+  const state = await studioState(caller, { organizationId: input.organizationId });
+  if (state.blocked || !state.models.some((m) => (m as { id: string }).id === input.modelId)) fail("AI generation is not available for this workspace.", 403);
+  const model = await loadModel(input.modelId);
+  const capability = videoCapabilities(model.endpoint_path);
+  if (!capability.referenceEndpoint) fail("This model does not support shared references.");
+  const mime = input.file.type;
+  const mediaType = mime.split("/")[0] ?? "";
+  const settings = input.videoMode === "image-to-video" ? { enabled: true, image: true, video: false, audio: false, maxCount: 1, formats: ["image/png", "image/jpeg", "image/webp"] as const } : referenceSettings(model.reference_settings);
+  const metadata = { id: crypto.randomUUID(), media_type: mediaType, mime_type: mime, file_name: input.file.name.slice(0, 120), size_bytes: input.file.size };
+  const problem = validateReferences(model.endpoint_path, { ...settings, formats: [...settings.formats] }, [metadata], false);
+  if (problem) fail(problem);
+  if (!input.file.size || input.file.size > referenceSizeLimit(mime)) fail("Reference file exceeds the upload size limit.");
+  const bytes = new Uint8Array(await input.file.arrayBuffer());
+  if (!matchesReferenceBytes(mime, bytes)) fail("The file contents do not match the selected media format.");
+  const path = `${input.organizationId}/references/${metadata.id}`;
+  const { error } = await supabaseAdmin.storage.from(BUCKET).upload(path, bytes, { contentType: mime });
+  if (error) fail("The private reference could not be uploaded.", 502);
+  const { error: saveError } = await supabaseAdmin.from("ai_media").insert({ ...metadata, storage_path: path, organization_id: input.organizationId, user_id: caller.userId, saved_to_library: false });
+  if (saveError) { await supabaseAdmin.storage.from(BUCKET).remove([path]); fail("The reference could not be saved.", 500); }
+  return { media: metadata };
+}
+
+async function adminSaveReferences(caller: Caller, body: unknown) {
+  const input = z.object({ modelId: z.string().uuid(), settings: referenceSettingsSchema, reason: z.string().trim().min(3).max(300) }).parse(body);
+  const { data: model } = await supabaseAdmin.from("ai_models").select("*").eq("id", input.modelId).single();
+  if (!model || model.generation_type !== "video") fail("Video model not found.", 404);
+  const problem = validateReferenceSettings(model.endpoint_path, input.settings);
+  if (problem) fail(problem);
+  const { error } = await supabaseAdmin.from("ai_models").update({ reference_settings: input.settings }).eq("id", input.modelId);
+  if (error) fail("Reference settings could not be saved.", 500);
+  await audit(caller, "ai.reference_settings_changed", null, { model_id: model.id, old: model.reference_settings, new: input.settings, reason: input.reason });
+  return { ok: true };
 }
 
 async function listGenerations(caller: Caller, body: unknown) {
@@ -945,6 +1016,7 @@ export async function runAiAction(action: AiAction, caller: Caller, body: unknow
     case "studio-state": return studioState(caller, body);
     case "quote": return quote(caller, body);
     case "upload-reference": return uploadRef(caller, body);
+    case "upload-reference-file": return uploadReferenceFile(caller, body);
     case "generate": return generate(caller, body);
     case "generation-status": return generationStatus(caller, body);
     case "cancel-generation": return cancelGeneration(caller, body);
@@ -968,6 +1040,7 @@ export async function runAiAction(action: AiAction, caller: Caller, body: unknow
     case "admin-save-plan": return adminSavePlan(caller, body);
     case "admin-models": return adminModels();
     case "admin-save-model": return adminSaveModel(caller, body);
+    case "admin-save-references": return adminSaveReferences(caller, body);
     case "admin-generations": return adminGenerations(body);
     case "admin-sync-pending": return syncPending(10);
     case "admin-financials": return adminFinancials(body);
