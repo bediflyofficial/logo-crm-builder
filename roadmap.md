@@ -62,6 +62,6 @@
 - [ ] Online payments are not connected; subscriptions renew from manually recorded confirmed payments.
 
 ## Shared Reference-to-Video
-- [ ] Add documented capability registry, reusable uploads/library selection and Super Admin controls.
-- [ ] Integrate workspace-scoped private references with existing generation, pricing and refund pipeline; test authorization and payloads.
-- [ ] Run live paid acceptance with an approved non-customer reference and funded provider account; do not mark models live-tested beforehand.
+- [x] Add documented capability registry, reusable uploads/library selection and Super Admin controls.
+- [x] Integrate workspace-scoped private references with existing generation, pricing and refund pipeline; test authorization and payloads.
+- [ ] Run live paid acceptance with an approved non-customer reference and funded provider account; signed-in browser acceptance also requires the owner's MFA verification. No model marked live-tested.
