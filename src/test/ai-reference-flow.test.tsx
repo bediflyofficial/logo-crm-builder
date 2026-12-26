@@ -20,7 +20,7 @@ function open(models = [model]) {
   });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AiStudio organizationId={org} /></QueryClientProvider>);
 }
-async function videoTab() { fireEvent.mouseDown(await screen.findByRole("tab", { name: "Video generation" })); fireEvent.click(screen.getByRole("tab", { name: "Video generation" })); await screen.findByRole("button", { name: "Reference-to-Video" }); }
+async function videoTab() { fireEvent.mouseDown(await screen.findByRole("tab", { name: "Video generation" })); fireEvent.click(screen.getByRole("tab", { name: "Video generation" })); await screen.findByRole("button", { name: /^Reference-to-Video/ }); }
 
 describe("shared video reference workflow", () => {
   beforeEach(() => { vi.clearAllMocks(); vi.mocked(uploadAiReference).mockImplementation(async (_file, _org, _model, _mode, progress) => { progress(100); return media; }); });
@@ -52,7 +52,21 @@ describe("shared video reference workflow", () => {
   });
   it("does not offer unsupported multi-reference mode on Kling or disabled Seedance", async () => {
     open([{ ...model, endpointPath: "kling-video/v2.5-turbo/pro/image-to-video" }]); await videoTab();
-    expect(screen.getByRole("button", { name: "Reference-to-Video" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Text-to-Video" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reference-to-Video (unavailable)" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Text-to-Video (unavailable)" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Add Reference" })).not.toBeInTheDocument();
+  });
+  it("shows the mode selector above the prompt and an Add Reference button that opens the file picker", async () => {
+    open(); await videoTab();
+    const modeButton = screen.getByRole("button", { name: "Reference-to-Video" });
+    expect(modeButton).toBeEnabled();
+    expect(modeButton.compareDocumentPosition(screen.getByRole("textbox", { name: /Prompt/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add Reference" })).not.toBeInTheDocument();
+    fireEvent.click(modeButton);
+    const input = screen.getByLabelText("Upload references", { selector: "input" }) as HTMLInputElement;
+    const picker = vi.spyOn(input, "click");
+    fireEvent.click(screen.getByRole("button", { name: "Add Reference" }));
+    expect(picker).toHaveBeenCalled();
+    expect(input.accept).toBe("image/png,video/mp4,audio/mpeg");
   });
 });

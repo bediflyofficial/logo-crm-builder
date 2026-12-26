@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ export function AiReferenceUpload({ organizationId, modelId, endpoint, settings,
 }) {
   const [progress, setProgress] = useState<number | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const library = useQuery({ queryKey: ["ai-reference-library", organizationId], queryFn: () => callAiApi<{ media: ReferenceMedia[] }>("list-media", { organizationId }), enabled: showLibrary });
   async function upload(files: FileList | null) {
     if (!files) return;
@@ -37,7 +39,9 @@ export function AiReferenceUpload({ organizationId, modelId, endpoint, settings,
   return <section className="space-y-3 rounded-md border border-border p-4" aria-label="Video references">
     <h3 className="text-sm font-medium">{mode === "image-to-video" ? "Reference image" : "Reference files"}</h3>
     <p className="text-xs text-muted-foreground">Up to {settings.maxCount} files. Images: 10 MB each; video/audio: 20 MB each. References are shared with Higgsfield only when you confirm generation. Seedance may trim video/audio to 15 seconds.</p>
-    <label className="block text-sm">Upload references<input aria-label="Upload references" className="mt-1 block w-full text-sm" type="file" accept={formats.join(",")} multiple={settings.maxCount > 1} disabled={disabled || progress !== null} onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} /></label>
+    <Button type="button" disabled={disabled || progress !== null || value.length >= settings.maxCount} onClick={() => fileInput.current?.click()}><Plus className="size-4" />Add Reference</Button>
+    <p className="text-xs text-muted-foreground">Accepted: {[settings.image && "images", settings.video && "videos", settings.audio && "audio"].filter(Boolean).join(", ")}.</p>
+    <label className="sr-only">Upload references<input ref={fileInput} aria-label="Upload references" tabIndex={-1} type="file" accept={formats.join(",")} multiple={settings.maxCount > 1} disabled={disabled || progress !== null} onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} /></label>
     {progress !== null && <div role="status" className="space-y-1"><Progress value={progress} /><p className="text-xs">{progress === 100 ? "Saving private reference…" : `Uploading reference: ${progress}%`}</p></div>}
     <Button size="sm" variant="outline" disabled={disabled || progress !== null} onClick={() => setShowLibrary(!showLibrary)}>{showLibrary ? "Close media library" : "Choose from media library"}</Button>
     {showLibrary && <div className="max-h-56 space-y-2 overflow-y-auto">{library.error ? <p role="alert" className="text-xs text-destructive">{library.error.message}</p> : library.isPending ? <p className="text-xs">Loading media library…</p> : !library.data?.media.length ? <p className="text-xs text-muted-foreground">No saved media in this workspace.</p> : library.data.media.filter((m) => formats.includes(m.mime_type as ReferenceSettings["formats"][number])).map((m) => <Button key={m.id} size="sm" variant="outline" disabled={disabled || value.some((v) => v.id === m.id)} onClick={() => add(m)}>{m.file_name}</Button>)}</div>}
